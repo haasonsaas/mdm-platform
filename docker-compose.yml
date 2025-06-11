@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: mdm_platform
+      POSTGRES_USER: mdm_user
+      POSTGRES_PASSWORD: mdm_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database:/docker-entrypoint-initdb.d
+    networks:
+      - mdm-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - mdm-network
+
+  # Services
+  apns-service:
+    build:
+      context: ./services/apns
+      dockerfile: Dockerfile
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mdm-network
+
+  enrollment-service:
+    build:
+      context: ./services/enrollment
+      dockerfile: Dockerfile
+    environment:
+      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
+      - REDIS_URL=redis://redis:6379
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mdm-network
+
+  api-gateway:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    environment:
+      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
+      - REDIS_URL=redis://redis:6379
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mdm-network
+
+volumes:
+  postgres_data:
+
+networks:
+  mdm-network:
+    driver: bridge

@@ -1,0 +1,1692 @@
+openapi: 3.0.3
+info:
+  title: MDM REST API
+  description: |
+    Modern Mobile Device Management (MDM) REST API for managing Apple devices.
+    
+    ## Authentication
+    All API requests require authentication using Bearer tokens. Include the token in the Authorization header:
+    ```
+    Authorization: Bearer <your-api-token>
+    ```
+    
+    ## Rate Limiting
+    - Default: 1000 requests per hour per API key
+    - Burst: 100 requests per minute
+    - Headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`
+    
+    ## Versioning
+    API version is included in the URL path (e.g., `/api/v1/`). We follow semantic versioning.
+    
+    ## Webhooks
+    Subscribe to real-time events via the `/api/v1/webhooks` endpoints.
+  version: 1.0.0
+  contact:
+    name: MDM API Support
+    email: api-support@mdm.example.com
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+servers:
+  - url: https://api.mdm.example.com/api/v1
+    description: Production server
+  - url: https://staging-api.mdm.example.com/api/v1
+    description: Staging server
+  - url: http://localhost:8080/api/v1
+    description: Local development
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Authentication
+    description: Authentication and API key management
+  - name: Devices
+    description: Device inventory and management
+  - name: Commands
+    description: MDM command execution
+  - name: Profiles
+    description: Configuration profile management
+  - name: Applications
+    description: Application deployment and management
+  - name: Groups
+    description: Device group management
+  - name: Webhooks
+    description: Webhook subscription management
+  - name: Reports
+    description: Reporting and analytics
+
+paths:
+  # Authentication endpoints
+  /auth/token:
+    post:
+      tags:
+        - Authentication
+      summary: Generate API token
+      description: Exchange credentials for an API token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Token generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /auth/token/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh API token
+      description: Refresh an existing token before expiration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/token/revoke:
+    post:
+      tags:
+        - Authentication
+      summary: Revoke API token
+      description: Revoke the current API token
+      responses:
+        '204':
+          description: Token revoked successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Device endpoints
+  /devices:
+    get:
+      tags:
+        - Devices
+      summary: List devices
+      description: Retrieve a paginated list of devices with filtering and sorting options
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/FilterParam'
+        - name: status
+          in: query
+          description: Filter by device status
+          schema:
+            type: string
+            enum: [enrolled, pending, unenrolled, lost, wiped]
+        - name: platform
+          in: query
+          description: Filter by platform
+          schema:
+            type: string
+            enum: [ios, ipados, macos, tvos]
+        - name: group_id
+          in: query
+          description: Filter by group ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Device list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Devices
+      summary: Enroll device
+      description: Initiate device enrollment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceEnrollmentRequest'
+      responses:
+        '201':
+          description: Enrollment initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceEnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /devices/{deviceId}:
+    get:
+      tags:
+        - Devices
+      summary: Get device details
+      description: Retrieve detailed information about a specific device
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdParam'
+      responses:
+        '200':
+          description: Device details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    patch:
+      tags:
+        - Devices
+      summary: Update device
+      description: Update device attributes
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceUpdateRequest'
+      responses:
+        '200':
+          description: Device updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags:
+        - Devices
+      summary: Unenroll device
+      description: Remove device from MDM management
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdParam'
+      responses:
+        '204':
+          description: Device unenrolled successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Command endpoints
+  /devices/{deviceId}/commands:
+    get:
+      tags:
+        - Commands
+      summary: List device commands
+      description: Get command history for a device
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: status
+          in: query
+          description: Filter by command status
+          schema:
+            type: string
+            enum: [pending, acknowledged, error, completed]
+      responses:
+        '200':
+          description: Command list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Commands
+      summary: Send command to device
+      description: Execute an MDM command on the device
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+      responses:
+        '202':
+          description: Command accepted and queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /commands/{commandId}:
+    get:
+      tags:
+        - Commands
+      summary: Get command status
+      description: Retrieve status and details of a specific command
+      parameters:
+        - $ref: '#/components/parameters/CommandIdParam'
+      responses:
+        '200':
+          description: Command details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Profile endpoints
+  /profiles:
+    get:
+      tags:
+        - Profiles
+      summary: List configuration profiles
+      description: Retrieve all configuration profiles
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: platform
+          in: query
+          description: Filter by platform
+          schema:
+            type: string
+            enum: [ios, ipados, macos, tvos]
+      responses:
+        '200':
+          description: Profile list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Profiles
+      summary: Create configuration profile
+      description: Create a new configuration profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCreateRequest'
+      responses:
+        '201':
+          description: Profile created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /profiles/{profileId}:
+    get:
+      tags:
+        - Profiles
+      summary: Get profile details
+      description: Retrieve a specific configuration profile
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdParam'
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    put:
+      tags:
+        - Profiles
+      summary: Update profile
+      description: Update an existing configuration profile
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags:
+        - Profiles
+      summary: Delete profile
+      description: Delete a configuration profile
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdParam'
+      responses:
+        '204':
+          description: Profile deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /profiles/{profileId}/assign:
+    post:
+      tags:
+        - Profiles
+      summary: Assign profile to devices
+      description: Assign a profile to one or more devices or groups
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileAssignmentRequest'
+      responses:
+        '202':
+          description: Profile assignment initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAssignmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Application endpoints
+  /applications:
+    get:
+      tags:
+        - Applications
+      summary: List applications
+      description: Retrieve all managed applications
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: platform
+          in: query
+          description: Filter by platform
+          schema:
+            type: string
+            enum: [ios, ipados, macos, tvos]
+        - name: type
+          in: query
+          description: Filter by application type
+          schema:
+            type: string
+            enum: [store, enterprise, web_clip]
+      responses:
+        '200':
+          description: Application list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Applications
+      summary: Add application
+      description: Add a new application to the catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+      responses:
+        '201':
+          description: Application added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Group endpoints
+  /groups:
+    get:
+      tags:
+        - Groups
+      summary: List device groups
+      description: Retrieve all device groups
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: Group list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Groups
+      summary: Create device group
+      description: Create a new device group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreateRequest'
+      responses:
+        '201':
+          description: Group created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Webhook endpoints
+  /webhooks:
+    get:
+      tags:
+        - Webhooks
+      summary: List webhook subscriptions
+      description: Retrieve all webhook subscriptions
+      responses:
+        '200':
+          description: Webhook list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Webhooks
+      summary: Create webhook subscription
+      description: Subscribe to MDM events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreateRequest'
+      responses:
+        '201':
+          description: Webhook created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /webhooks/{webhookId}:
+    get:
+      tags:
+        - Webhooks
+      summary: Get webhook details
+      description: Retrieve a specific webhook subscription
+      parameters:
+        - $ref: '#/components/parameters/WebhookIdParam'
+      responses:
+        '200':
+          description: Webhook retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    put:
+      tags:
+        - Webhooks
+      summary: Update webhook
+      description: Update webhook subscription
+      parameters:
+        - $ref: '#/components/parameters/WebhookIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdateRequest'
+      responses:
+        '200':
+          description: Webhook updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags:
+        - Webhooks
+      summary: Delete webhook
+      description: Remove webhook subscription
+      parameters:
+        - $ref: '#/components/parameters/WebhookIdParam'
+      responses:
+        '204':
+          description: Webhook deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Report endpoints
+  /reports/device-inventory:
+    get:
+      tags:
+        - Reports
+      summary: Device inventory report
+      description: Generate device inventory report
+      parameters:
+        - name: format
+          in: query
+          description: Report format
+          schema:
+            type: string
+            enum: [json, csv, pdf]
+            default: json
+        - name: include_fields
+          in: query
+          description: Comma-separated list of fields to include
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Report generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceInventoryReport'
+            text/csv:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /reports/compliance:
+    get:
+      tags:
+        - Reports
+      summary: Compliance report
+      description: Generate compliance status report
+      parameters:
+        - name: format
+          in: query
+          description: Report format
+          schema:
+            type: string
+            enum: [json, csv, pdf]
+            default: json
+        - name: group_id
+          in: query
+          description: Filter by group ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Report generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    DeviceIdParam:
+      name: deviceId
+      in: path
+      required: true
+      description: Device identifier
+      schema:
+        type: string
+        format: uuid
+
+    CommandIdParam:
+      name: commandId
+      in: path
+      required: true
+      description: Command identifier
+      schema:
+        type: string
+        format: uuid
+
+    ProfileIdParam:
+      name: profileId
+      in: path
+      required: true
+      description: Profile identifier
+      schema:
+        type: string
+        format: uuid
+
+    WebhookIdParam:
+      name: webhookId
+      in: path
+      required: true
+      description: Webhook identifier
+      schema:
+        type: string
+        format: uuid
+
+    PageParam:
+      name: page
+      in: query
+      description: Page number (1-based)
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    PageSizeParam:
+      name: page_size
+      in: query
+      description: Number of items per page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    SortParam:
+      name: sort
+      in: query
+      description: Sort field and order (e.g., "name:asc", "updated_at:desc")
+      schema:
+        type: string
+
+    FilterParam:
+      name: filter
+      in: query
+      description: Filter expression (e.g., "name:contains:iPhone")
+      schema:
+        type: string
+
+  schemas:
+    # Authentication schemas
+    TokenRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        password:
+          type: string
+          format: password
+          example: SecurePassword123!
+        scope:
+          type: array
+          items:
+            type: string
+          example: ["devices:read", "devices:write", "commands:execute"]
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refresh_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 3600
+        scope:
+          type: array
+          items:
+            type: string
+          example: ["devices:read", "devices:write", "commands:execute"]
+
+    # Device schemas
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        udid:
+          type: string
+          example: 00008020-000A1B2C3D4E
+        serial_number:
+          type: string
+          example: C02X1234ABCD
+        name:
+          type: string
+          example: John's iPhone
+        model:
+          type: string
+          example: iPhone 13 Pro
+        platform:
+          type: string
+          enum: [ios, ipados, macos, tvos]
+          example: ios
+        os_version:
+          type: string
+          example: 15.5
+        status:
+          type: string
+          enum: [enrolled, pending, unenrolled, lost, wiped]
+          example: enrolled
+        enrollment_date:
+          type: string
+          format: date-time
+          example: 2023-06-15T10:30:00Z
+        last_seen:
+          type: string
+          format: date-time
+          example: 2023-06-20T14:22:00Z
+        battery_level:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 85
+        storage_total:
+          type: integer
+          description: Total storage in MB
+          example: 262144
+        storage_available:
+          type: integer
+          description: Available storage in MB
+          example: 125000
+        supervised:
+          type: boolean
+          example: true
+        compliance_status:
+          type: string
+          enum: [compliant, non_compliant, unknown]
+          example: compliant
+        assigned_user:
+          $ref: '#/components/schemas/UserInfo'
+        installed_profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSummary'
+        installed_apps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppSummary'
+        group_memberships:
+          type: array
+          items:
+            type: string
+            format: uuid
+        custom_attributes:
+          type: object
+          additionalProperties:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DeviceEnrollmentRequest:
+      type: object
+      required:
+        - enrollment_method
+      properties:
+        enrollment_method:
+          type: string
+          enum: [dep, manual, user_enrollment]
+          example: dep
+        user_email:
+          type: string
+          format: email
+          example: john.doe@example.com
+        group_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        custom_attributes:
+          type: object
+          additionalProperties:
+            type: string
+
+    DeviceEnrollmentResponse:
+      type: object
+      properties:
+        enrollment_id:
+          type: string
+          format: uuid
+        enrollment_url:
+          type: string
+          format: uri
+          example: https://mdm.example.com/enroll/550e8400
+        qr_code:
+          type: string
+          description: Base64 encoded QR code image
+        expires_at:
+          type: string
+          format: date-time
+
+    DeviceUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: John's iPhone
+        assigned_user:
+          type: object
+          properties:
+            email:
+              type: string
+              format: email
+            name:
+              type: string
+        group_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        custom_attributes:
+          type: object
+          additionalProperties:
+            type: string
+
+    DeviceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # Command schemas
+    CommandRequest:
+      type: object
+      required:
+        - command_type
+      properties:
+        command_type:
+          type: string
+          enum: [
+            device_lock,
+            device_wipe,
+            clear_passcode,
+            device_info,
+            installed_apps,
+            restart_device,
+            shutdown_device,
+            enable_lost_mode,
+            disable_lost_mode,
+            play_sound,
+            install_profile,
+            remove_profile,
+            install_app,
+            remove_app
+          ]
+          example: device_lock
+        parameters:
+          type: object
+          description: Command-specific parameters
+          example:
+            message: "This device has been locked by IT"
+            phone_number: "+1234567890"
+
+    CommandResponse:
+      type: object
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued, pending, acknowledged, error, completed]
+          example: queued
+        queued_at:
+          type: string
+          format: date-time
+
+    Command:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        command_type:
+          type: string
+        status:
+          type: string
+          enum: [queued, pending, acknowledged, error, completed]
+        parameters:
+          type: object
+        result:
+          type: object
+        error_message:
+          type: string
+        queued_at:
+          type: string
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+
+    CommandListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Command'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # Profile schemas
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Corporate WiFi Profile
+        description:
+          type: string
+        platform:
+          type: string
+          enum: [ios, ipados, macos, tvos]
+        payload_type:
+          type: string
+          example: Configuration
+        payload_content:
+          type: object
+          description: Profile payload in Apple's configuration format
+        assigned_device_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ProfileCreateRequest:
+      type: object
+      required:
+        - name
+        - platform
+        - payload_content
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        platform:
+          type: string
+          enum: [ios, ipados, macos, tvos]
+        payload_content:
+          type: object
+
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        payload_content:
+          type: object
+
+    ProfileAssignmentRequest:
+      type: object
+      properties:
+        device_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        group_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        action:
+          type: string
+          enum: [assign, unassign]
+          default: assign
+
+    ProfileAssignmentResponse:
+      type: object
+      properties:
+        assignment_id:
+          type: string
+          format: uuid
+        affected_devices:
+          type: integer
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+
+    ProfileListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Profile'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ProfileSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        installed_date:
+          type: string
+          format: date-time
+
+    # Application schemas
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Microsoft Teams
+        bundle_id:
+          type: string
+          example: com.microsoft.teams
+        version:
+          type: string
+          example: 4.12.0
+        platform:
+          type: string
+          enum: [ios, ipados, macos, tvos]
+        type:
+          type: string
+          enum: [store, enterprise, web_clip]
+        description:
+          type: string
+        icon_url:
+          type: string
+          format: uri
+        size_bytes:
+          type: integer
+        minimum_os_version:
+          type: string
+        assigned_device_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ApplicationCreateRequest:
+      type: object
+      required:
+        - name
+        - bundle_id
+        - platform
+        - type
+      properties:
+        name:
+          type: string
+        bundle_id:
+          type: string
+        version:
+          type: string
+        platform:
+          type: string
+          enum: [ios, ipados, macos, tvos]
+        type:
+          type: string
+          enum: [store, enterprise, web_clip]
+        description:
+          type: string
+        icon_url:
+          type: string
+          format: uri
+        app_store_id:
+          type: string
+        ipa_url:
+          type: string
+          format: uri
+          description: URL for enterprise app IPA file
+        web_clip_url:
+          type: string
+          format: uri
+          description: URL for web clip
+
+    ApplicationListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AppSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        bundle_id:
+          type: string
+        version:
+          type: string
+        installed_date:
+          type: string
+          format: date-time
+
+    # Group schemas
+    Group:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Sales Department
+        description:
+          type: string
+        type:
+          type: string
+          enum: [static, dynamic]
+        rules:
+          type: array
+          description: Rules for dynamic groups
+          items:
+            $ref: '#/components/schemas/GroupRule'
+        member_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    GroupCreateRequest:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [static, dynamic]
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupRule'
+        device_ids:
+          type: array
+          description: Initial device IDs for static groups
+          items:
+            type: string
+            format: uuid
+
+    GroupRule:
+      type: object
+      required:
+        - field
+        - operator
+        - value
+      properties:
+        field:
+          type: string
+          example: os_version
+        operator:
+          type: string
+          enum: [equals, not_equals, contains, starts_with, ends_with, greater_than, less_than]
+        value:
+          type: string
+          example: "15.0"
+
+    GroupListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # Webhook schemas
+    Webhook:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          example: https://example.com/webhooks/mdm
+        events:
+          type: array
+          items:
+            type: string
+          example: ["device.enrolled", "device.unenrolled", "command.completed"]
+        active:
+          type: boolean
+        secret:
+          type: string
+          description: Secret for HMAC signature verification
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        retry_policy:
+          $ref: '#/components/schemas/WebhookRetryPolicy'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    WebhookCreateRequest:
+      type: object
+      required:
+        - url
+        - events
+      properties:
+        url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+            enum: [
+              device.enrolled,
+              device.unenrolled,
+              device.updated,
+              device.check_in,
+              command.acknowledged,
+              command.completed,
+              command.error,
+              profile.installed,
+              profile.removed,
+              app.installed,
+              app.removed,
+              compliance.violated,
+              compliance.restored
+            ]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        retry_policy:
+          $ref: '#/components/schemas/WebhookRetryPolicy'
+
+    WebhookUpdateRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        retry_policy:
+          $ref: '#/components/schemas/WebhookRetryPolicy'
+
+    WebhookRetryPolicy:
+      type: object
+      properties:
+        max_retries:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 3
+        retry_interval_seconds:
+          type: integer
+          minimum: 1
+          default: 60
+        backoff_multiplier:
+          type: number
+          minimum: 1
+          default: 2
+
+    WebhookListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Webhook'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # Report schemas
+    DeviceInventoryReport:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        total_devices:
+          type: integer
+        devices_by_platform:
+          type: object
+          additionalProperties:
+            type: integer
+        devices_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+
+    ComplianceReport:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        total_devices:
+          type: integer
+        compliant_devices:
+          type: integer
+        non_compliant_devices:
+          type: integer
+        compliance_rate:
+          type: number
+          format: float
+        violations:
+          type: array
+          items:
+            type: object
+            properties:
+              device_id:
+                type: string
+                format: uuid
+              device_name:
+                type: string
+              violations:
+                type: array
+                items:
+                  type: string
+
+    # Common schemas
+    UserInfo:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        department:
+          type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+        total_items:
+          type: integer
+        has_next:
+          type: boolean
+        has_previous:
+          type: boolean
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: RESOURCE_NOT_FOUND
+            message:
+              type: string
+              example: The requested resource was not found
+            details:
+              type: object
+              additionalProperties: true
+            request_id:
+              type: string
+              format: uuid
+            timestamp:
+              type: string
+              format: date-time
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INVALID_REQUEST
+              message: The request body is invalid
+              details:
+                field: email
+                reason: Invalid email format
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Invalid or missing authentication token
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: FORBIDDEN
+              message: You do not have permission to access this resource
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: The requested resource was not found
+
+    RateLimitExceeded:
+      description: Rate limit exceeded
+      headers:
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+          description: Request limit per hour
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+          description: Remaining requests for the hour
+        X-RateLimit-Reset:
+          schema:
+            type: integer
+          description: Unix timestamp when the rate limit resets
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RATE_LIMIT_EXCEEDED
+              message: API rate limit exceeded
+              details:
+                retry_after: 3600

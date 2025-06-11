@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+vendor/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Build outputs
+dist/
+build/
+target/
+*.o
+*.so
+*.exe
+
+# Environment files
+.env
+.env.local
+.env.production
+.env.staging
+
+# Logs
+*.log
+logs/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Certificates and keys
+*.pem
+*.key
+*.crt
+*.p12
+*.cer
+
+# Apple MDM specific
+apple_mdm_push_cert.pem
+mdm_vendor_signing_cert.pem
+
+# Docker
+docker-compose.override.yml
+
+# Temporary files
+tmp/
+temp/
