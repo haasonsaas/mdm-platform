@@ -7,6 +7,6 @@ sqlalchemy==2.0.23
 alembic==1.13.1
 pydantic==2.5.0
 websockets==12.0
-cryptography==41.0.8
+cryptography==44.0.1
 aioredis==2.0.1
 structlog==23.2.0
