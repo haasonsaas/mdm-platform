@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     APNS_USE_SANDBOX: bool = True
     
     # Security
-    SECRET_KEY: str = "your-secret-key-here-change-in-production"
+    SECRET_KEY: str = "change-this-secret-key-in-production"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     
     # API Settings

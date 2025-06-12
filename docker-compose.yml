@@ -5,9 +5,9 @@ services:
   postgres:
     image: postgres:15
     environment:
-      POSTGRES_DB: mdm_platform
-      POSTGRES_USER: mdm_user
-      POSTGRES_PASSWORD: mdm_password
+      POSTGRES_DB: ${POSTGRES_DB:-mdm_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-mdm_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -29,8 +29,8 @@ services:
       context: ./services/apns
       dockerfile: Dockerfile
     environment:
-      - REDIS_URL=redis://redis:6379
-      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - DB_URL=${DATABASE_URL:-postgres://mdm_user:mdm_password@postgres:5432/mdm_platform}
     depends_on:
       - postgres
       - redis
@@ -42,8 +42,8 @@ services:
       context: ./services/enrollment
       dockerfile: Dockerfile
     environment:
-      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
-      - REDIS_URL=redis://redis:6379
+      - DB_URL=${DATABASE_URL:-postgres://mdm_user:mdm_password@postgres:5432/mdm_platform}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - PORT=3000
     ports:
       - "3000:3000"
@@ -58,8 +58,8 @@ services:
       context: ./services/api
       dockerfile: Dockerfile
     environment:
-      - DB_URL=postgres://mdm_user:mdm_password@postgres:5432/mdm_platform
-      - REDIS_URL=redis://redis:6379
+      - DB_URL=${DATABASE_URL:-postgres://mdm_user:mdm_password@postgres:5432/mdm_platform}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - PORT=8080
     ports:
       - "3001:8080"
